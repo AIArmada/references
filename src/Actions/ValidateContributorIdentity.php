@@ -77,6 +77,11 @@ final readonly class ValidateContributorIdentity
         }
 
         $class = Relation::getMorphedModel($type) ?? $type;
+
+        if (! is_subclass_of($class, Model::class)) {
+            throw new InvalidArgumentException('Reference contributor type must identify a constructible Eloquent model.');
+        }
+
         $reflection = new ReflectionClass($class);
 
         try {
