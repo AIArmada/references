@@ -5,8 +5,15 @@ declare(strict_types=1);
 namespace AIArmada\References\Persistence;
 
 use AIArmada\References\Actions\GuardReferenceContributorWrite;
+use AIArmada\References\Enums\ReferenceContributorRole;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property string $reference_id
+ * @property string $contributor_type
+ * @property string $contributor_id
+ * @property ReferenceContributorRole $role
+ */
 abstract class ReferenceContributorPersistence extends Model
 {
     public function save(array $options = []): bool
@@ -18,6 +25,10 @@ abstract class ReferenceContributorPersistence extends Model
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @param  array<string>|string|null  $uniqueBy
+     */
     public function saveOrIgnore(array $options = [], array | string | null $uniqueBy = null): bool
     {
         return $this->getConnection()->transaction(function () use ($options, $uniqueBy): bool {

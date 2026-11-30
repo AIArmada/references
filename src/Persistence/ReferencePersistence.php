@@ -14,6 +14,10 @@ abstract class ReferencePersistence extends Model
         return $this->saveReference(fn (): bool => parent::save($options));
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     * @param  array<string>|string|null  $uniqueBy
+     */
     public function saveOrIgnore(array $options = [], array | string | null $uniqueBy = null): bool
     {
         return $this->saveReference(fn (): bool => parent::saveOrIgnore($options, $uniqueBy));

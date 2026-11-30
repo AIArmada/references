@@ -7,7 +7,7 @@ namespace AIArmada\References\Actions;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Models\Reference;
-use AIArmada\References\Models\ReferenceContributor;
+use AIArmada\References\Persistence\ReferenceContributorPersistence;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -18,7 +18,7 @@ final readonly class GuardReferenceContributorWrite
         private ValidateContributorIdentity $identity = new ValidateContributorIdentity,
     ) {}
 
-    public function saving(ReferenceContributor $contributor): void
+    public function saving(ReferenceContributorPersistence $contributor): void
     {
         $this->assertRequiredAttributes($contributor);
 
@@ -48,13 +48,13 @@ final readonly class GuardReferenceContributorWrite
         $contributor->contributor_id = $targets['ids'][0];
     }
 
-    public function deleting(ReferenceContributor $contributor): void
+    public function deleting(ReferenceContributorPersistence $contributor): void
     {
         $this->assertReferenceId($contributor);
         $this->lockReference($contributor);
     }
 
-    private function assertRequiredAttributes(ReferenceContributor $contributor): void
+    private function assertRequiredAttributes(ReferenceContributorPersistence $contributor): void
     {
         $this->assertReferenceId($contributor);
         $attributes = $contributor->getAttributes();
@@ -78,7 +78,7 @@ final readonly class GuardReferenceContributorWrite
         }
     }
 
-    private function assertReferenceId(ReferenceContributor $contributor): void
+    private function assertReferenceId(ReferenceContributorPersistence $contributor): void
     {
         $referenceId = $contributor->getAttributes()['reference_id'] ?? null;
 
@@ -89,7 +89,7 @@ final readonly class GuardReferenceContributorWrite
         $contributor->reference_id = mb_strtolower(mb_trim($referenceId));
     }
 
-    private function lockReference(ReferenceContributor $contributor): Reference
+    private function lockReference(ReferenceContributorPersistence $contributor): Reference
     {
         if ($contributor->exists && $contributor->isDirty(['id', 'reference_id'])) {
             throw new InvalidArgumentException('Contributor link identity is immutable.');

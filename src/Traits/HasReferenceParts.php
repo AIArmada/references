@@ -11,6 +11,8 @@ trait HasReferenceParts
     /**
      * Reference parts are stored in the reference_parts JSON attribute as
      * `{type, value}` entries. ReferencePartType is the vocabulary only.
+     *
+     * @return array{type?: string, value?: string}|null
      */
     public function getPart(ReferencePartType | string $type): ?array
     {
@@ -72,6 +74,7 @@ trait HasReferenceParts
         return false;
     }
 
+    /** @return list<array{type: string, label: string, value: string}> */
     public function getPartsGrouped(): array
     {
         $parts = $this->reference_parts ?? [];

@@ -14,10 +14,6 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
  * @property string $id
- * @property string $reference_id
- * @property string $contributor_type
- * @property string $contributor_id
- * @property ReferenceContributorRole $role
  * @property-read Reference $reference
  * @property-read Model $contributor
  */
