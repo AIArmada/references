@@ -46,7 +46,7 @@ use Spatie\Sluggable\SlugOptions;
  * @property string|null $url
  * @property string|null $language
  * @property string|null $parent_id
- * @property array<array{type?: string, value?: string}>|null $reference_parts
+ * @property array<array{type?: string, value?: string|null, label?: string|null}>|null $reference_parts
  * @property array<string, mixed>|null $metadata
  * @property ReferenceRecordKind $record_kind
  * @property int|null $edition_number
@@ -357,6 +357,26 @@ class Reference extends ReferencePersistence implements HasMedia
         $this->syncPublishedAt();
     }
 
+    protected function acceptsReferenceStatus(string $status): bool
+    {
+        return ReferenceStatus::tryFrom($status) !== null;
+    }
+
+    protected function acceptsReferencePartType(string $type): bool
+    {
+        return ReferencePartType::tryFrom($type) !== null;
+    }
+
+    /** @param array<string, mixed> $part */
+    private function hasValidReferencePartValue(array $part): bool
+    {
+        $value = $part['value'] ?? null;
+        $label = $part['label'] ?? null;
+
+        return ($label === null || is_string($label))
+            && (is_string($value) || ($value === null && is_string($label) && mb_trim($label) !== ''));
+    }
+
     private function validateFields(): void
     {
         $raw = $this->getAttributes();
@@ -369,7 +389,7 @@ class Reference extends ReferencePersistence implements HasMedia
 
         $status = $raw['status'] ?? null;
 
-        if (! is_string($status) || ReferenceStatus::tryFrom($status) === null) {
+        if (! is_string($status) || ! $this->acceptsReferenceStatus($status)) {
             throw ValidationException::withMessages(['status' => 'Invalid reference status.']);
         }
 
@@ -464,9 +484,9 @@ class Reference extends ReferencePersistence implements HasMedia
                 foreach ($decoded as $part) {
                     $type = is_array($part) ? ($part['type'] ?? null) : null;
 
-                    if (! is_string($type) || ReferencePartType::tryFrom($type) === null
-                        || ! is_string($part['value'] ?? null) || isset($seen[$type])) {
-                        throw ValidationException::withMessages(['reference_parts' => 'Invalid reference_parts: expected unique typed string entries.']);
+                    if (! is_string($type) || ! $this->acceptsReferencePartType($type)
+                        || ! $this->hasValidReferencePartValue($part) || isset($seen[$type])) {
+                        throw ValidationException::withMessages(['reference_parts' => 'Invalid reference_parts: expected unique typed entries with a string value or label.']);
                     }
 
                     $seen[$type] = true;
@@ -617,13 +637,13 @@ class Reference extends ReferencePersistence implements HasMedia
 
     private function syncPublishedAt(): void
     {
-        if ($this->status === ReferenceStatus::Draft) {
+        if (($this->getAttributes()['status'] ?? null) === ReferenceStatus::Draft->value) {
             $this->published_at = null;
 
             return;
         }
 
-        if ($this->status === ReferenceStatus::Published && $this->published_at === null) {
+        if (($this->getAttributes()['status'] ?? null) === ReferenceStatus::Published->value && $this->published_at === null) {
             $this->published_at = CarbonImmutable::now();
         }
     }
