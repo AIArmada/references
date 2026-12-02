@@ -58,7 +58,7 @@ final readonly class ValidateContributorIdentity
     }
 
     /**
-     * @param  list<string>  $ids
+     * @param  array<array-key, mixed>  $ids
      * @return array{type: string, ids: list<string>}
      */
     public function canonicalizeTargets(string $type, array $ids, ?string $connection = null): array
@@ -67,6 +67,10 @@ final readonly class ValidateContributorIdentity
         $normalized = [];
 
         foreach ($ids as $id) {
+            if (! is_string($id)) {
+                throw new InvalidArgumentException('Reference contributor IDs must be UUID strings.');
+            }
+
             $normalized[$this->id($id)] = true;
         }
 
@@ -89,6 +93,10 @@ final readonly class ValidateContributorIdentity
             $model = $reflection->newInstance();
         } catch (Throwable $exception) {
             throw new InvalidArgumentException('Reference contributor type must identify a constructible Eloquent model.', previous: $exception);
+        }
+
+        if ($model->getKeyType() !== 'string') {
+            throw new InvalidArgumentException('Reference contributor targets must use string UUID keys.');
         }
 
         if ($model->getConnectionName() === null && $connection !== null) {

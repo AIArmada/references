@@ -19,7 +19,7 @@ final readonly class SyncReferenceContributors
     ) {}
 
     /**
-     * @param  list<string>  $contributorIds
+     * @param  array<array-key, mixed>  $contributorIds
      */
     public function handle(Reference $reference, ReferenceContributorRole | string $role, string $contributorType, array $contributorIds): Reference
     {
@@ -33,7 +33,19 @@ final readonly class SyncReferenceContributors
             throw new InvalidArgumentException('Contributors can only be synced on a persisted reference.');
         }
 
-        $reference->getConnection()->transaction(function () use ($reference, $role, $contributorType, $contributorIds): void {
+        $ids = [];
+
+        foreach ($contributorIds as $id) {
+            if (! is_string($id)) {
+                throw new InvalidArgumentException('Reference contributor IDs must be UUID strings.');
+            }
+
+            if (mb_trim($id) !== '') {
+                $ids[] = $id;
+            }
+        }
+
+        $reference->getConnection()->transaction(function () use ($reference, $role, $contributorType, $ids): void {
             $locked = $this->lock->handle($reference);
 
             if ($role === ReferenceContributorRole::Author && $locked->record_kind !== ReferenceRecordKind::Work) {
@@ -42,11 +54,11 @@ final readonly class SyncReferenceContributors
 
             $targets = $this->identity->canonicalizeTargets(
                 $contributorType,
-                array_values(array_filter($contributorIds, static fn (string $id): bool => mb_trim($id) !== '')),
+                $ids,
                 $locked->getConnection()->getName(),
             );
             $wanted = array_fill_keys($targets['ids'], true);
-            $existing = $locked->contributorsForRole($role)->get();
+            $existing = $locked->contributorsForRole($role)->get(['id', 'contributor_type', 'contributor_id']);
             $remove = [];
 
             foreach ($existing as $contributor) {

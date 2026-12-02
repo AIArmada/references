@@ -8,6 +8,7 @@ use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Models\Reference;
 use AIArmada\References\Persistence\ReferenceContributorPersistence;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -99,6 +100,32 @@ final readonly class GuardReferenceContributorWrite
         $reference->setConnection($contributor->getConnectionName());
         $reference->setAttribute($reference->getKeyName(), $contributor->reference_id);
 
-        return $this->lock->handle($reference);
+        $locked = $this->lock->handle($reference);
+
+        if ($contributor->exists) {
+            $key = $contributor->getKey();
+
+            if (! is_string($key) || ! Str::isUuid($key)) {
+                throw new InvalidArgumentException('Contributor link primary key must be a UUID.');
+            }
+
+            $persisted = $contributor->newQueryWithoutScopes()
+                ->whereKey($key)
+                ->where('reference_id', $locked->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if ($persisted === null) {
+                throw new AuthorizationException('Contributor link does not belong to the authorized reference.');
+            }
+
+            foreach (['contributor_type', 'contributor_id', 'role'] as $attribute) {
+                if ($persisted->getRawOriginal($attribute) !== $contributor->getRawOriginal($attribute)) {
+                    throw new AuthorizationException('Contributor link identity does not match the persisted record.');
+                }
+            }
+        }
+
+        return $locked;
     }
 }
