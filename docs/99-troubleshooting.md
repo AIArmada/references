@@ -6,7 +6,7 @@ title: Troubleshooting
 
 ## Slugs are duplicated
 
-Slugs are unique per owner (plus a separate global namespace) via partial unique indexes on PostgreSQL and SQLite, so the same slug can exist under different owners. The slug generator still appends a numeric suffix when a slug already exists anywhere; if you need a different source field, change `REFERENCES_SLUG_SOURCE`.
+Slugs are unique per owner (plus a separate global namespace) via partial unique indexes on PostgreSQL, so the same slug can exist under different owners. The slug generator still appends a numeric suffix when a slug already exists anywhere; if you need a different source field, change `REFERENCES_SLUG_SOURCE`.
 
 ## Parent references are not linked
 
@@ -18,7 +18,7 @@ Slugs are unique per owner (plus a separate global namespace) via partial unique
 
 ## JSON data does not match the database
 
-Set `REFERENCES_JSON_COLUMN_TYPE` to match your database driver.
+Ensure the schema was created from the current PostgreSQL migrations, which use JSONB.
 
 ## Reference deletion rejects cross-connection media
 

@@ -11,10 +11,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $jsonType = commerce_json_column_type('references', 'jsonb');
         $tableName = (string) config('references.database.tables.references', 'references');
         $contributorsTable = (string) config('references.database.tables.reference_contributors', 'reference_contributors');
-        Schema::create($tableName, function (Blueprint $table) use ($jsonType): void {
+        Schema::create($tableName, function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->nullableUuidMorphs('owner');
             $table->string('type')->index();
@@ -31,8 +30,8 @@ return new class extends Migration
             $table->string('url')->nullable();
             $table->string('language', 10)->nullable();
             $table->foreignUuid('parent_id')->nullable()->index();
-            $table->{$jsonType}('reference_parts')->nullable();
-            $table->{$jsonType}('metadata')->nullable();
+            $table->jsonb('reference_parts')->nullable();
+            $table->jsonb('metadata')->nullable();
             $table->timestampTz('published_at')->nullable();
             $table->timestampTz('verified_at')->nullable();
             $table->timestampTz('rejected_at')->nullable();
