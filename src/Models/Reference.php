@@ -354,7 +354,7 @@ class Reference extends ReferencePersistence implements HasMedia
         }
 
         $this->validateHierarchyState();
-        $this->syncPublishedAt();
+        $this->syncLifecycleTimestamps();
     }
 
     protected function acceptsReferenceStatus(string $status): bool
@@ -635,16 +635,44 @@ class Reference extends ReferencePersistence implements HasMedia
         }
     }
 
-    private function syncPublishedAt(): void
+    private function syncLifecycleTimestamps(): void
     {
-        if (($this->getAttributes()['status'] ?? null) === ReferenceStatus::Draft->value) {
+        $rawStatus = $this->getAttributes()['status'] ?? '';
+        $status = is_string($rawStatus) ? ReferenceStatus::tryFrom($rawStatus) : null;
+        $originalStatus = $this->getRawOriginal('status');
+        $previous = is_string($originalStatus) ? ReferenceStatus::tryFrom($originalStatus) : null;
+
+        if ($this->exists && $previous !== null && $status !== null && ! $previous->canTransitionTo($status)) {
+            throw ValidationException::withMessages(['status' => 'The requested reference status transition is not allowed.']);
+        }
+
+        $changed = ! $this->exists || $this->isDirty('status');
+        $now = CarbonImmutable::now();
+
+        if ($changed) {
+            $this->last_state_change_at = $now;
+
+            if ($status === ReferenceStatus::Verified && (! $this->isDirty('verified_at') || $this->verified_at === null)) {
+                $this->verified_at = $now;
+            }
+
+            if ($status === ReferenceStatus::Rejected && (! $this->isDirty('rejected_at') || $this->rejected_at === null)) {
+                $this->rejected_at = $now;
+            }
+        }
+
+        if ($status === ReferenceStatus::Draft) {
             $this->published_at = null;
 
             return;
         }
 
-        if (($this->getAttributes()['status'] ?? null) === ReferenceStatus::Published->value && $this->published_at === null) {
-            $this->published_at = CarbonImmutable::now();
+        if ($status === ReferenceStatus::Published && $this->published_at === null) {
+            $this->published_at = $now;
+        } elseif ($changed && $status?->permitsPublication() && $this->published_at === null
+            && ! $this->isDirty('published_at')
+            && ($this->exists || ! array_key_exists('published_at', $this->getAttributes()))) {
+            $this->published_at = $now;
         }
     }
 

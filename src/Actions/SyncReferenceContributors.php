@@ -56,6 +56,7 @@ final readonly class SyncReferenceContributors
                 $contributorType,
                 $ids,
                 $locked->getConnection()->getName(),
+                lockForWrite: true,
             );
             $wanted = array_fill_keys($targets['ids'], true);
             $existing = $locked->contributorsForRole($role)->get(['id', 'contributor_type', 'contributor_id']);

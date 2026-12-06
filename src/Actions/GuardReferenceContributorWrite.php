@@ -43,6 +43,7 @@ final readonly class GuardReferenceContributorWrite
             $contributor->contributor_type,
             [$contributor->contributor_id],
             $contributor->getConnection()->getName(),
+            lockForWrite: true,
         );
 
         $contributor->contributor_type = $targets['type'];

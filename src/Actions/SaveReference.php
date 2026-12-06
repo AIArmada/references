@@ -47,7 +47,11 @@ final readonly class SaveReference
                 /** @var CarbonImmutable|null $originalPublishedAt */
                 $originalPublishedAt = $reference->getOriginal('published_at');
 
+                /** @var CarbonImmutable|null $originalStateChangedAt */
+                $originalStateChangedAt = $reference->getOriginal('last_state_change_at');
+
                 if ($reference->getRawOriginal('status') !== $locked->getRawOriginal('status')
+                    || $originalStateChangedAt?->format('U.u') !== $locked->last_state_change_at?->format('U.u')
                     || $originalPublishedAt?->format('U.u') !== $locked->published_at?->format('U.u')) {
                     throw ValidationException::withMessages(['status' => 'The reference publication state has changed. Reload the reference before saving.']);
                 }

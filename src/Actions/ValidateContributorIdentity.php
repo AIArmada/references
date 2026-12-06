@@ -61,7 +61,7 @@ final readonly class ValidateContributorIdentity
      * @param  array<array-key, mixed>  $ids
      * @return array{type: string, ids: list<string>}
      */
-    public function canonicalizeTargets(string $type, array $ids, ?string $connection = null): array
+    public function canonicalizeTargets(string $type, array $ids, ?string $connection = null, bool $lockForWrite = false): array
     {
         $type = $this->type($type);
         $normalized = [];
@@ -103,10 +103,22 @@ final readonly class ValidateContributorIdentity
             $model->setConnection($connection);
         }
 
-        $found = [];
+        if ($lockForWrite && ($model->getConnection()->getName() !== $connection || $model->getConnection()->transactionLevel() === 0)) {
+            throw new InvalidArgumentException('Contributor writes require targets on the same transactional connection.');
+        }
 
-        foreach (array_chunk($normalized, self::CHUNK_SIZE) as $chunk) {
-            foreach ($model->newQuery()->whereKey($chunk)->pluck($model->getKeyName())->all() as $key) {
+        $found = [];
+        $ordered = $normalized;
+        sort($ordered);
+
+        foreach (array_chunk($ordered, self::CHUNK_SIZE) as $chunk) {
+            $query = $model->newQuery()->whereKey($chunk)->orderBy($model->getQualifiedKeyName());
+
+            if ($lockForWrite) {
+                $query->sharedLock();
+            }
+
+            foreach ($query->pluck($model->getKeyName())->all() as $key) {
                 $found[mb_strtolower((string) $key)] = true;
             }
         }
