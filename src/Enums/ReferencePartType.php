@@ -6,7 +6,7 @@ namespace AIArmada\References\Enums;
 
 enum ReferencePartType: string
 {
-    case Jilid = 'jilid';
+    case Volume = 'volume';
     case Juz = 'juz';
     case Surah = 'surah';
     case Chapter = 'chapter';
@@ -16,12 +16,12 @@ enum ReferencePartType: string
     public function label(): string
     {
         return match ($this) {
-            self::Jilid => 'Jilid',
+            self::Volume => 'Volume',
             self::Juz => 'Juz',
             self::Surah => 'Surah',
-            self::Chapter => 'Bab',
-            self::Section => 'Bahagian',
-            self::Page => 'Halaman',
+            self::Chapter => 'Chapter',
+            self::Section => 'Section',
+            self::Page => 'Page',
         };
     }
 }

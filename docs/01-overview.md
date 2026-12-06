@@ -12,7 +12,7 @@ title: Overview
 - Typed work, edition, and part records with validated parent relationships
 - Polymorphic contributor links (`reference_contributors`) with explicit roles such as author, editor, and translator
 - Slug generation rules
-- Structured `reference_parts` JSON data for book sections, pages, chapters, or surah/juz/jilid references
+- Structured `reference_parts` JSON data for book sections, pages, chapters, or surah/juz/volume references
 - Enum-backed type and status values
 - Media collections for covers and gallery images via Spatie Media Library
 
