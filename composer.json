@@ -6,9 +6,9 @@
     "require": {
         "php": "^8.5",
         "aiarmada/commerce-support": "self.version",
-        "spatie/laravel-medialibrary": "^11.23.11",
+        "spatie/laravel-medialibrary": "^11.23.15",
         "spatie/laravel-package-tools": "^1.93.3",
-        "spatie/laravel-sluggable": "^6.0"
+        "spatie/laravel-sluggable": "^6.0.1"
     },
     "autoload": {
         "psr-4": {
@@ -31,7 +31,7 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "require-dev": {
-        "nikic/php-parser": "^5"
+        "nikic/php-parser": "^5.10.0"
     },
     "scripts": {
         "arch:boundaries": "@php tools/package-check.php",
