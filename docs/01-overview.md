@@ -59,7 +59,7 @@ Slugs are generated on the model itself with `spatie/laravel-sluggable` (`HasSlu
 
 ## Requirements
 
-- PHP 8.5+
+- PHP 8.6+
 - Laravel 13+
 - `spatie/laravel-sluggable` ^6
 - `spatie/laravel-medialibrary` ^11

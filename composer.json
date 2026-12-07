@@ -4,7 +4,7 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "aiarmada/commerce-support": "self.version",
         "spatie/laravel-medialibrary": "^11.23.15",
         "spatie/laravel-package-tools": "^1.93.3",
