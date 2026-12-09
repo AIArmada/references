@@ -45,9 +45,9 @@ php artisan vendor:publish --provider="AIArmada\References\ReferencesServiceProv
 In the monorepo, run the package checks from the repository root:
 
 ```bash
-composer --working-dir=packages/references arch:check
-./vendor/bin/phpstan analyse packages/references/src --level=6
+vendor/bin/dune architecture
+composer test:phpstan
 ./vendor/bin/pest --parallel tests/src/References
 ```
 
-`tools/package-check.php` resolves its package root from its own location. The architecture write check uses a package-local `vendor` when the package is installed standalone, otherwise the monorepo root `vendor`; it does not rely on the process working directory.
+Dune is a development dependency of the Commerce monorepo. Consumer applications may install and configure their own architecture tooling independently.
