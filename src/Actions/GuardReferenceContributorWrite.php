@@ -25,7 +25,7 @@ final readonly class GuardReferenceContributorWrite
 
         $reference = $this->lockReference($contributor);
 
-        $role = $contributor->role;
+        $role = $contributor->getAttribute('role');
 
         if (! $role instanceof ReferenceContributorRole) {
             throw new InvalidArgumentException('Reference contributor role is required.');
