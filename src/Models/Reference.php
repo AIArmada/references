@@ -19,6 +19,7 @@ use AIArmada\References\Rules\Isbn;
 use AIArmada\References\Traits\HasReferenceParts;
 use Carbon\CarbonImmutable;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -32,6 +33,7 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\Sluggable\HasSlugWithUuids;
 use Spatie\Sluggable\SlugOptions;
+use Throwable;
 
 /**
  * @property string $id
@@ -100,6 +102,25 @@ class Reference extends ReferencePersistence implements HasMedia
     protected function saveReference(Closure $save): bool
     {
         return (new SaveReference)->handle($this, $save);
+    }
+
+    public function setAttribute($key, $value): mixed
+    {
+        if (in_array($key, ['published_at', 'verified_at', 'rejected_at', 'last_state_change_at'], true)
+            && $value !== null
+            && ! $value instanceof DateTimeInterface) {
+            if (! is_string($value) || mb_trim($value) === '') {
+                throw ValidationException::withMessages([$key => 'The timestamp must be a valid date.']);
+            }
+
+            try {
+                CarbonImmutable::parse($value);
+            } catch (Throwable) {
+                throw ValidationException::withMessages([$key => 'The timestamp must be a valid date.']);
+            }
+        }
+
+        return parent::setAttribute($key, $value);
     }
 
     public function delete(): ?bool
@@ -189,7 +210,80 @@ class Reference extends ReferencePersistence implements HasMedia
             ->generateSlugsFrom($source)
             ->saveSlugsTo('slug')
             ->doNotGenerateSlugsOnUpdate()
-            ->slugsShouldBeNoLongerThan($maxLength);
+            ->slugsShouldBeNoLongerThan($maxLength)
+            ->extraScope(function (Builder $query): void {
+                $this->applySlugOwnerScope($query);
+            });
+    }
+
+    protected function generateSlugOnCreate(): void
+    {
+        $this->generateReferenceSlug();
+    }
+
+    public function generateSlug(): void
+    {
+        $this->generateReferenceSlug();
+    }
+
+    private function generateReferenceSlug(): void
+    {
+        $options = $this->getSlugOptions();
+        $maxLength = min($options->maximumLength, 255);
+        $separator = $options->slugSeparator;
+        $existing = $this->getAttribute('slug');
+
+        if (is_string($existing) && mb_trim($existing) !== '') {
+            $base = Str::slug($existing, $separator, $options->slugLanguage);
+        } else {
+            $source = (string) config('references.slug.source');
+            $base = Str::slug((string) data_get($this, $source, ''), $separator, $options->slugLanguage);
+        }
+
+        if ($base === '') {
+            $base = 'reference';
+        }
+
+        $base = mb_rtrim(mb_substr($base, 0, $maxLength), $separator);
+        $candidate = $base !== '' ? $base : 'reference';
+        $suffix = 1;
+
+        while ($this->slugExists($candidate)) {
+            $suffixText = (string) $suffix++;
+            $limit = $maxLength - mb_strlen($separator) - mb_strlen($suffixText);
+            $prefix = $limit > 0 ? mb_rtrim(mb_substr($base, 0, $limit), $separator) : '';
+            $candidate = $prefix === '' ? $suffixText : $prefix . $separator . $suffixText;
+        }
+
+        $this->setAttribute('slug', $candidate);
+    }
+
+    private function slugExists(string $slug): bool
+    {
+        $query = $this->newQueryWithoutScopes()->where('slug', $slug);
+        $this->applySlugOwnerScope($query);
+
+        if ($this->exists && $this->getKey() !== null) {
+            $query->whereKeyNot($this->getKey());
+        }
+
+        return $query->exists();
+    }
+
+    private function applySlugOwnerScope(Builder $query): void
+    {
+        $config = static::ownerScopeConfig();
+        $ownerType = $this->getAttribute($config->ownerTypeColumn);
+        $ownerId = $this->getAttribute($config->ownerIdColumn);
+
+        if ($ownerType === null && $ownerId === null) {
+            $query->whereNull($config->ownerTypeColumn)->whereNull($config->ownerIdColumn);
+
+            return;
+        }
+
+        $query->where($config->ownerTypeColumn, $ownerType)
+            ->where($config->ownerIdColumn, $ownerId);
     }
 
     protected function casts(): array
@@ -399,6 +493,52 @@ class Reference extends ReferencePersistence implements HasMedia
             throw ValidationException::withMessages(['title' => 'The title is required and must be at most 255 characters.']);
         }
 
+        $publisher = $raw['publisher'] ?? null;
+
+        if ($publisher !== null && (! is_string($publisher) || mb_strlen($publisher) > 255)) {
+            throw ValidationException::withMessages(['publisher' => 'The publisher must be a string of at most 255 characters.']);
+        }
+
+        $slug = $raw['slug'] ?? null;
+
+        if ($slug !== null && $slug !== '') {
+            if (! is_string($slug) || mb_trim($slug) === '' || mb_strlen($slug) > $this->slugMaxLength()) {
+                throw ValidationException::withMessages(['slug' => 'The slug must be a non-blank string within the configured maximum length.']);
+            }
+
+            $normalizedSlug = Str::slug($slug, '-', 'en');
+
+            if ($normalizedSlug === '' || mb_strlen($normalizedSlug) > $this->slugMaxLength()) {
+                throw ValidationException::withMessages(['slug' => 'The slug must produce a non-empty value within the configured maximum length.']);
+            }
+
+            $this->setAttribute('slug', $normalizedSlug);
+        }
+
+        $verifiedBy = $raw['verified_by'] ?? null;
+
+        if ($verifiedBy !== null && (! is_string($verifiedBy) || ! Str::isUuid($verifiedBy))) {
+            throw ValidationException::withMessages(['verified_by' => 'The verified_by attribute must be a UUID.']);
+        }
+
+        foreach (['published_at', 'verified_at', 'rejected_at', 'last_state_change_at'] as $timestampAttribute) {
+            $timestamp = $raw[$timestampAttribute] ?? null;
+
+            if ($timestamp === null || $timestamp instanceof DateTimeInterface) {
+                continue;
+            }
+
+            if (! is_string($timestamp) || mb_trim($timestamp) === '') {
+                throw ValidationException::withMessages([$timestampAttribute => 'The timestamp must be a valid date.']);
+            }
+
+            try {
+                CarbonImmutable::parse($timestamp);
+            } catch (Throwable) {
+                throw ValidationException::withMessages([$timestampAttribute => 'The timestamp must be a valid date.']);
+            }
+        }
+
         $kind = $raw['record_kind'] ?? null;
 
         if (! is_string($kind) || ReferenceRecordKind::tryFrom($kind) === null) {
@@ -503,6 +643,14 @@ class Reference extends ReferencePersistence implements HasMedia
                 throw ValidationException::withMessages([$jsonAttribute => sprintf('Invalid %s: payload exceeds 64KB.', $jsonAttribute)]);
             }
         }
+    }
+
+    private function slugMaxLength(): int
+    {
+        $maxLength = config('references.slug.max_length', 200);
+        $maxLength = is_numeric($maxLength) ? (int) $maxLength : 200;
+
+        return max(1, min($maxLength, 255));
     }
 
     private function validateHierarchyState(): void

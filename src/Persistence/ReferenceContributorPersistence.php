@@ -6,7 +6,9 @@ namespace AIArmada\References\Persistence;
 
 use AIArmada\References\Actions\GuardReferenceContributorWrite;
 use AIArmada\References\Enums\ReferenceContributorRole;
+use AIArmada\References\Models\Reference;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property string $reference_id
@@ -16,6 +18,11 @@ use Illuminate\Database\Eloquent\Model;
  */
 abstract class ReferenceContributorPersistence extends Model
 {
+    /**
+     * @return BelongsTo<Reference, $this>
+     */
+    abstract public function reference(): BelongsTo;
+
     public function save(array $options = []): bool
     {
         return $this->getConnection()->transaction(function () use ($options): bool {

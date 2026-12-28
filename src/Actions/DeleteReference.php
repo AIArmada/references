@@ -406,9 +406,6 @@ final readonly class DeleteReference
      */
     private function query(Reference $reference): Builder
     {
-        $model = new Reference;
-        $model->setConnection($reference->getConnectionName());
-
-        return $model->newQueryWithoutScopes();
+        return $reference->newQueryWithoutScopes();
     }
 }
